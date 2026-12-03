@@ -454,12 +454,21 @@ const caixaDoDialogo = (page, id) => page.evaluate((i) => {
     ok: alvo('#demoCriarOk') || alvo('#demoProntaFechar'), cancelar: alvo('#demoCriarCancelar'), abrir: alvo('#demoAbrirPalco') };
 }, id);
 if (rodar(9)) {
-  // CONTROLE 1: quem NÃO pode criar não vê a linha (L5 com área gerenciada é o portão do destrutivo, não o da demo).
+  // O portão da demo é o MESMO dos destrutivos (`MIN_RANK_CONFIAVEL`: L5+AM, rank 4; decisão do dono, 2026-11-27).
+  // CONTROLE 1: quem NÃO pode criar não vê a linha (L4+AM, rank 3, o degrau logo abaixo do corte).
+  {
+    const { ctx, page } = await appComoApresentador(APARELHOS[0], 'pt-BR', { userName: 'a', rank: 3, isAreaManager: true, isStaff: false });
+    await page.evaluate(() => abrirPerfil('filtersTabPrefs'));
+    const visivel = await page.evaluate(() => !document.getElementById('prefDemoRow').classList.contains('hidden'));
+    checa(visivel === false, 'CONTROLE: L4+AM não vê «Demo para apresentação» (o portão é L5+AM)');
+    await ctx.close();
+  }
+  // E o degrau de cima: L5+AM (rank 4) VÊ a linha. É o corte exato que nenhuma conta real deixa provar.
   {
     const { ctx, page } = await appComoApresentador(APARELHOS[0], 'pt-BR', { userName: 'a', rank: 4, isAreaManager: true, isStaff: false });
     await page.evaluate(() => abrirPerfil('filtersTabPrefs'));
     const visivel = await page.evaluate(() => !document.getElementById('prefDemoRow').classList.contains('hidden'));
-    checa(visivel === false, 'CONTROLE: L5+AM não vê «Demo para apresentação» (o portão é L6+AM)');
+    checa(visivel === true, 'L5+AM vê «Demo para apresentação» (o corte exato do MIN_RANK_CONFIAVEL)');
     await ctx.close();
   }
   for (const ap of APARELHOS) {
@@ -468,7 +477,7 @@ if (rodar(9)) {
       await page.evaluate(() => abrirPerfil('filtersTabPrefs'));
       const achados = [];
       const linha = await page.evaluate(() => { const l = document.getElementById('prefDemoRow'); const b = document.getElementById('prefDemoCriar').getBoundingClientRect(); return { visivel: !l.classList.contains('hidden'), palco: !document.getElementById('prefDemoPalco').classList.contains('hidden'), alvo: Math.round(b.height) }; });
-      if (!linha.visivel) achados.push('a linha não apareceu pra L6+AM');
+      if (!linha.visivel) achados.push('a linha não apareceu pra L6+AM (acima do corte)');
       if (linha.palco) achados.push('o link do palco apareceu sem demo guardada');
       if (linha.alvo < 44) achados.push('o botão «Criar…» tem ' + linha.alvo + ' px');
       await page.evaluate(() => document.getElementById('prefDemoCriar').scrollIntoView({ block: 'center' }));
