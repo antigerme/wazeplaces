@@ -291,3 +291,56 @@ test('o carimbo é feito na carga, ANTES de qualquer saída antecipada', () => {
   assert.ok(!/nascimentoDoArmazenamento/.test(jaAtiva),
     'o carimbo foi parar dentro do marcarSessaoJaAtiva, que tem `return` antecipado e só roda com sessão');
 });
+
+// ── O prazo do Waze com ruído de segundos ───────────────────────────────────
+// Achado num diagnóstico real (2026-12-09): o `Expires` do cookie vinha com 2 a 3 s
+// de variação entre respostas, o diário anotava cada uma como «mudou», 34 das 40
+// linhas do anel eram o MESMO prazo, e o `jaAtiva` — que dá a duração da sessão
+// que cai — foi empurrado pra fora.
+const PRAZO_RUIDO = Number(/^const PRAZO_RUIDO_S = (\d+);/m.exec(APP)?.[1]);
+
+function prazoMudouDeVerdade() {
+  return new Function('PRAZO_RUIDO_S', `${fatiar('prazoMudouDeVerdade')}; return prazoMudouDeVerdade;`)(PRAZO_RUIDO);
+}
+
+test('prazo: o ruído de segundos do Waze NÃO é prazo novo (os valores REAIS do diagnóstico)', () => {
+  assert.ok(Number.isFinite(PRAZO_RUIDO) && PRAZO_RUIDO >= 10, 'a constante do ruído sumiu ou ficou menor que o ruído medido');
+  const muda = prazoMudouDeVerdade();
+  // as leituras reais: 1796686893..1796686896, uma contra a outra
+  for (const a of [1796686893, 1796686894, 1796686895, 1796686896]) {
+    for (const b of [1796686893, 1796686894, 1796686895, 1796686896]) {
+      assert.equal(muda(a, b), false, `${a} → ${b} é ruído, não mudança`);
+    }
+  }
+});
+
+test('prazo: outro login (dias de diferença) e o primeiro prazo SÃO mudança', () => {
+  const muda = prazoMudouDeVerdade();
+  assert.equal(muda(1796686894, 1796686894 + 30 * 86400), true, 'o prazo do login novo tem que ser anotado');
+  assert.equal(muda(1796686894 + 30 * 86400, 1796686894), true, 'e a volta pra um prazo menor também');
+  assert.equal(muda(null, 1796686894), true, 'sem prazo antes (abertura, Sair, queda): o primeiro é sempre novo');
+  assert.equal(muda(0, 1796686894), true);
+  assert.equal(muda(undefined, 1796686894), true);
+  assert.equal(muda(NaN, 1796686894), true);
+  // o limite é o da constante: um segundo abaixo é ruído, o valor dela já é mudança
+  assert.equal(muda(1000, 1000 + PRAZO_RUIDO - 1), false);
+  assert.equal(muda(1000, 1000 + PRAZO_RUIDO), true);
+});
+
+test('prazo: 40 respostas com o mesmo prazo (±3 s) deixam UMA linha no diário, e o login novo mais uma', () => {
+  const linhas = [];
+  const AppState = { sessaoExpiraEm: null };
+  const SESSAO_KEY = 'k';
+  const safeLS = { set() {} };
+  const src = `${fatiar('prazoMudouDeVerdade')};\n${fatiar('guardarPrazoDaSessao')};\nreturn guardarPrazoDaSessao;`;
+  const guardar = new Function('PRAZO_RUIDO_S', 'AppState', 'SESSAO_KEY', 'safeLS', 'registrarEventoDeSessao', 'atualizarAvisoDeSessao', src)(
+    PRAZO_RUIDO, AppState, SESSAO_KEY, safeLS, (e, d) => linhas.push({ e, ...d }), () => {});
+  const base = 1796686894;
+  for (let i = 0; i < 40; i++) guardar({ sessaoExpiraEm: base + (i % 4) - 1 });   // 893, 894, 895, 896 ...
+  assert.equal(linhas.length, 1, `o ruído encheu o diário: ${linhas.length} linhas`);
+  assert.equal(linhas[0].e, 'prazo');
+  guardar({ sessaoExpiraEm: base + 30 * 86400 + 6000 });                          // o login pelo QR
+  assert.equal(linhas.length, 2, 'o prazo do login novo não foi anotado');
+  // o aviso na tela segue o valor mais recente, com ou sem anotação
+  assert.equal(AppState.sessaoExpiraEm, base + 30 * 86400 + 6000);
+});
