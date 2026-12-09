@@ -8,6 +8,9 @@ Formato inspirado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/)
 
 ---
 
+## v2026.12.09-01
+**Diagnóstico: o diário de sessões não se enche mais com variações de segundos do prazo do Waze.** O prazo do cookie vinha com 2 a 3 segundos de diferença entre uma resposta e outra, e o diário anotava cada uma como se o prazo tivesse mudado: num diagnóstico de 16 dias, 34 das 40 linhas eram o mesmo prazo. Com isso, a marca de «a sessão já estava ativa» saía do diário, e o relatório da sessão que caiu ficava sem a duração dela. Agora só uma diferença de um minuto ou mais conta como prazo novo (um login novo, por exemplo). Nada muda na tela, no aviso «sua sessão vence…» nem para quem usa o app.
+
 ## v2026.11.27-06
 **Demo: quem cria é quem o app já considera de confiança, L5+ com área gerenciada (ou staff).** Antes só L6+ criava a demo; agora o nível é o mesmo de aprovar foto, excluir foto, corrigir nome e recusar autor sozinho, e a linha «Demo para apresentação» das Preferências aparece pra esse nível. O servidor confere de novo na criação, e a frase de recusa cita o nível pelo número do app (nas quatro línguas), sem escrevê-lo à mão. Se um dia o dono quiser separar os dois níveis, muda uma função só.
 

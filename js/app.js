@@ -31160,6 +31160,19 @@ function atualizarPontoNoIcone() {
 // vem de um cabeçalho que a resposta já trazia, e mora no aparelho.
 const AVISO_SESSAO_DIAS = 5;
 
+// O `Expires` que o Waze devolve NÃO é byte a byte o mesmo a cada resposta: varia
+// uns segundos (MEDIDO num diagnóstico de 16 dias: 37 leituras do mesmo prazo, com
+// dispersão de 2 a 3 s). Comparar por igualdade anotava cada uma como «mudou» e
+// ENCHIA o anel de 40 linhas do diário de sessões — que empurrou o `jaAtiva` pra
+// fora e deixou a sessão que caiu sem duração medida. Só uma diferença acima do
+// ruído é prazo NOVO (outro login). Pura, pra ser testada sem o app.
+const PRAZO_RUIDO_S = 60;
+function prazoMudouDeVerdade(antes, depois) {
+    // Sem prazo antes (abertura, depois do «Sair» ou da queda): o primeiro é sempre novo.
+    if (!Number.isFinite(antes) || antes <= 0) return true;
+    return Math.abs(depois - antes) >= PRAZO_RUIDO_S;
+}
+
 function carregarPrazoDaSessao() {
     const bruto = Number(safeLS.get(SESSAO_KEY));
     AppState.sessaoExpiraEm = Number.isFinite(bruto) && bruto > 0 ? bruto : null;
@@ -31172,10 +31185,10 @@ function guardarPrazoDaSessao(body) {
     if (!body || typeof body !== 'object') return;
     const prazo = Number(body.sessaoExpiraEm);
     if (!Number.isFinite(prazo) || prazo <= 0) return;
-    // Só registra quando MUDA: o Waze manda o cabeçalho ao rotacionar, e sem
-    // esta condição o diário viraria uma linha por resposta — o custo de
-    // escrita que a regra de entrada existe pra evitar.
-    const mudou = AppState.sessaoExpiraEm !== prazo;
+    // Só registra quando MUDA DE VERDADE (`prazoMudouDeVerdade`): o Waze manda o
+    // cabeçalho ao rotacionar, e sem esta condição o diário viraria uma linha
+    // por resposta — o custo de escrita que a regra de entrada existe pra evitar.
+    const mudou = prazoMudouDeVerdade(AppState.sessaoExpiraEm, prazo);
     AppState.sessaoExpiraEm = prazo;
     safeLS.set(SESSAO_KEY, String(prazo));
     if (mudou) registrarEventoDeSessao('prazo', { prazo, emDias: Math.round((prazo - Date.now() / 1000) / 8640) / 10 });

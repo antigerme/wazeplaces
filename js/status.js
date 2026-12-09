@@ -191,8 +191,8 @@ function montarTendencia(historico) {
 // atualiza é o BUILD. `npm run js` roda antes `tools/extensao-instalacoes.mjs`, que lê a página da loja
 // (https://chromewebstore.google.com/detail/waze-places-rapid-access/dpinfpcoggnilplfgkpnkhbmfokhnhnn) e reescreve
 // as DUAS linhas abaixo quando o número mudou (no CI não busca; sem rede, segue com o que está aqui).
-// Chrome Web Store, lido em 2026-11-27 na página pública da loja (reescrito por tools/extensao-instalacoes.mjs).
-const EXTENSAO_INSTALACOES_CHROME = 105;
+// Chrome Web Store, lido em 2026-12-09 na página pública da loja (reescrito por tools/extensao-instalacoes.mjs).
+const EXTENSAO_INSTALACOES_CHROME = 120;
 
 function montarExtensao() {
   document.getElementById('extensaoInstalacoes').textContent = t('status.extensao.instalacoes', { n: EXTENSAO_INSTALACOES_CHROME });
